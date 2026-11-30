@@ -99,7 +99,7 @@ Vlasnici: **korisnik (Admin)** i **brat (Menadžer)**. **Drug (Logistika)** je d
 - **Novac isključivo iz zamrznutih `order_items`**; Otkazano/Vraćeno **po imenu** — u broju porudžbina, ne u prometu/zaradi/artiklima (isto kao Dashboard). Artikli **po `sku`**.
 - **„Ponovni"** = ≥ 2 realizovane · **„Rizičan"** = ≥ 1 otkazana/vraćena · **„Neaktivan"** = kupio bar jednom, poslednja porudžbina pre N meseci (podrazumevano **3**, filter 3/6/12).
 - **Beleške i oznake** su jedina šema modula (`customer_notes`, `customer_flags`), ključ je **ključ grupe** (`p:`/`e:`/`c:`), čita se preko svih kandidat-ključeva grupe. **Oznake su FIKSNA lista** (Stalni kupac · Veleprodaja · Pazi — zvati pre slanja). **Admin i Menadžer pišu oboje; belešku menja/briše samo autor — i u RLS-u.** Oznaka je samo upozorenje — **nikad ne blokira porudžbinu ni webhook**; PDF liste za slanje se ne menja.
-- **Kontakt kupca se ne menja u app-u** (snapshot iz Woo-a). **AI alat `kupac_profil`** samo čita, iste cifre kao `/kupci`; kontakt vraća samo na izričit zahtev.
+- **Kontakt kupca se ne menja u app-u** (snapshot iz Woo-a) — **izuzetak (30.11.2026):** ime/telefon/adresa/napomena za isporuku NA PORUDŽBINI smeju da se isprave dok je „Kreirano" (v. §10 „Izmena podataka kupca na porudžbini"). `customers` tabela se i dalje ne menja. **AI alat `kupac_profil`** samo čita, iste cifre kao `/kupci`; kontakt vraća samo na izričit zahtev.
 - **Van opsega v1:** ručno spajanje kupaca, izmena kontakta, slanje SMS/mejla iz app-a, segmenti za Meta publiku, lojalnost/popusti, blokiranje kupca, pristup za Logistiku.
 - **Modul NE dira:** zamrznute cene i `order_items`, `customers` šemu, webhook i `upsertCustomer`, tok statusa, finansije, RLS postojećih tabela, pravilo rizika (`db/customer-risk.ts`).
 
@@ -780,3 +780,9 @@ npm run icons          # regeneriši PWA ikonice
 - **Promet = Σ zamrznuti `mp_at_sale × quantity` + Σ `orders.shipping_charged`** (poštarina naplaćena kupcu je promet; kad je kupac plaća direktno kuriru, ne ulazi). Ista pravila kao `computePeriodMetrics`: `ordered_at`, celi beogradski dani, Otkazano/Vraćeno isključene **po imenu**, paginacija kroz `paginate`.
 - **Prozor** = 365 dana do danas, ali ne pre `DATA_START`; dok nema pune godine podataka, prikazuje se i **procena na 12 meseci** (preračun). Uz to **tempo poslednjih 90 dana** preračunat na godinu. Nivo (Ispod / Blizu / Preko praga) se računa po NAJVEĆOJ od te tri cifre — rano upozorenje, ne zakonska cifra.
 - **`npm run perf` sonda za Dashboard NIJE dopunjena** novim upitima (2 dodatna select-a + parčad `order_items`) — dopuniti pri sledećem merenju.
+
+**Izmena podataka kupca na porudžbini (30.11.2026, potvrđeno sa korisnikom):**
+- **Zašto:** kupac pogreši adresu — ispravka pre slanja. Dugme „Izmeni" u kartici „Kupac i isporuka" na detalju porudžbine (`[id]/recipient-dialog.tsx`) → akcija `updateOrderRecipient` (`porudzbine/actions.ts`, zod `updateOrderRecipientSchema`).
+- **Pravila:** Admin + Menadžer; **samo dok je status „Kreirano"** (po IMENU — dugme se ne prikazuje, server odbija). Menja SAMO snapshot `orders.ship_name/ship_phone/ship_address/ship_city/ship_postal_code/ship_note` (telefon kroz `normalizePhone`, prazan dozvoljen, nevažeći odbijen; ime obavezno). `customers`, stavke, cene i e-mail se ne diraju. Promena telefona automatski menja `ship_phone_norm` (generisana kolona) → spajanje u Kupcima prati novi broj.
+- **Woo:** best-effort PUT `shipping` (ime podeljeno na prvi razmak → first/last) + `customer_note` kroz `updateWooOrderShipping` (`lib/woo-client.ts`); greška → Sentry + „(WooCommerce nije ažuriran…)" u poruci, app promena ostaje. Nema petlje — webhook `order.updated` adresu nikad ne prepisuje. Bez migracije.
+

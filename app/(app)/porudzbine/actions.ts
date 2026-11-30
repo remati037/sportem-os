@@ -8,8 +8,14 @@ import { requireRole } from "@/lib/auth";
 import { syncItemStock, syncOrderStock } from "@/lib/stock";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { APP_STATUS, CANCELLED_STATUS_NAMES, isCancelStatusName, wooStatusForApp } from "@/lib/woo";
-import { updateWooOrderStatus } from "@/lib/woo-client";
+import {
+  APP_STATUS,
+  CANCELLED_STATUS_NAMES,
+  isCancelStatusName,
+  normalizePhone,
+  wooStatusForApp,
+} from "@/lib/woo";
+import { updateWooOrderShipping, updateWooOrderStatus } from "@/lib/woo-client";
 import {
   addItemSchema,
   changeOrderStatusSchema,
@@ -19,6 +25,7 @@ import {
   setItemVpSchema,
   updateItemPriceSchema,
   updateItemQuantitySchema,
+  updateOrderRecipientSchema,
   updateShippingSchema,
 } from "@/lib/validation/orders";
 
@@ -765,4 +772,75 @@ export async function updateShipping(
 
   revalidateOrder();
   return { error: null, success: "Podaci o paketu sačuvani." };
+}
+
+/**
+ * Izmena podataka kupca na porudžbini (ime, telefon, adresa, napomena) — kad
+ * kupac pogreši adresu. Admin + Menadžer, i SAMO dok je porudžbina „Kreirano"
+ * (posle slanja paket je već otišao). Menja isključivo snapshot `ship_*` na
+ * porudžbini — `customers`, stavke i cene se ne diraju. Webhook `order.updated`
+ * adresu nikad ne prepisuje, pa nema petlje. Woo se ažurira best-effort.
+ */
+export async function updateOrderRecipient(
+  _prev: OrderActionState,
+  formData: FormData,
+): Promise<OrderActionState> {
+  await requireRole("admin", "manager");
+
+  const parsed = updateOrderRecipientSchema.safeParse({
+    order_id: formData.get("order_id"),
+    ship_name: formData.get("ship_name") ?? "",
+    ship_phone: formData.get("ship_phone") ?? "",
+    ship_address: formData.get("ship_address") ?? "",
+    ship_city: formData.get("ship_city") ?? "",
+    ship_postal_code: formData.get("ship_postal_code") ?? "",
+    ship_note: formData.get("ship_note") ?? "",
+  });
+  if (!parsed.success) return { error: firstZodError(parsed.error) };
+  const { order_id, ...input } = parsed.data;
+
+  const phone = input.ship_phone ? normalizePhone(input.ship_phone) : null;
+  if (input.ship_phone && !phone) return { error: "Telefon nije ispravan." };
+
+  const supabase = createAdminClient();
+  const { data: order, error: readErr } = await supabase
+    .from("orders")
+    .select("id, woo_order_id, status:order_statuses(name)")
+    .eq("id", order_id)
+    .maybeSingle();
+  if (readErr) return { error: "Učitavanje porudžbine nije uspelo." };
+  if (!order) return { error: "Porudžbina ne postoji." };
+  const statusName = (order.status as unknown as { name: string } | null)?.name ?? null;
+  if (statusName !== APP_STATUS.created) {
+    return { error: "Podaci kupca se mogu menjati samo dok je porudžbina „Kreirano\"." };
+  }
+
+  const patch = { ...input, ship_phone: phone };
+  const { error } = await supabase.from("orders").update(patch).eq("id", order_id);
+  if (error) return { error: "Čuvanje podataka kupca nije uspelo." };
+
+  let wooOk = true;
+  if (order.woo_order_id) {
+    const [first, ...rest] = patch.ship_name.split(/\s+/);
+    try {
+      await updateWooOrderShipping(order.woo_order_id, {
+        first_name: first ?? "",
+        last_name: rest.join(" "),
+        address_1: patch.ship_address ?? "",
+        city: patch.ship_city ?? "",
+        postcode: patch.ship_postal_code ?? "",
+        phone: patch.ship_phone ?? "",
+        customer_note: patch.ship_note ?? "",
+      });
+    } catch (e) {
+      Sentry.captureException(e);
+      wooOk = false;
+    }
+  }
+
+  revalidateOrder();
+  return {
+    error: null,
+    success: `Podaci kupca sačuvani.${wooOk ? "" : " (WooCommerce nije ažuriran — proveri kasnije.)"}`,
+  };
 }

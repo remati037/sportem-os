@@ -23,6 +23,7 @@ import { AskAssistantButton } from "../../asistent/ask-button";
 import { StatusPill } from "../status-pill";
 import { OrderItemsEditor } from "./order-items-editor";
 import { OrderStatusControl, ResolveReviewButton, type FlowIds } from "./order-status-control";
+import { RecipientDialog } from "./recipient-dialog";
 import { ShippingForm } from "./shipping-form";
 
 export const dynamic = "force-dynamic";
@@ -178,7 +179,22 @@ export default async function PorudzbinaPage({
 
       <div className="mb-8 grid gap-4 sm:grid-cols-2">
         <section className="border-border bg-surface shadow-soft rounded-lg border p-4">
-          <h2 className="eyebrow mb-3">Kupac i isporuka</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="eyebrow">Kupac i isporuka</h2>
+            {order.status?.name === APP_STATUS.created ? (
+              <RecipientDialog
+                orderId={order.id}
+                values={{
+                  ship_name: order.ship_name ?? order.customer?.name ?? null,
+                  ship_phone: order.ship_phone ?? order.customer?.phone ?? null,
+                  ship_address: order.ship_address,
+                  ship_city: order.ship_city,
+                  ship_postal_code: order.ship_postal_code,
+                  ship_note: order.ship_note,
+                }}
+              />
+            ) : null}
+          </div>
           <dl className="space-y-1.5 text-sm">
             <Row label="Ime" value={order.ship_name ?? order.customer?.name ?? "—"} />
             <Row label="Telefon" value={order.ship_phone ?? order.customer?.phone ?? "—"} num />

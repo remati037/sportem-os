@@ -123,3 +123,24 @@ export const orderStatusSchema = z.object({
 });
 
 export type OrderStatusInput = z.infer<typeof orderStatusSchema>;
+
+/* ── Izmena podataka kupca na porudžbini (samo dok je „Kreirano") ───────── */
+
+/** Opcioni tekst; prazno → null. */
+const optionalText = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `${label} je predugačak.`)
+    .transform((v) => (v === "" ? null : v));
+
+/** Ime, telefon i adresa za isporuku — snapshot na porudžbini (ne `customers`). */
+export const updateOrderRecipientSchema = z.object({
+  order_id: uuid("Neispravna porudžbina."),
+  ship_name: z.string().trim().min(1, "Unesite ime i prezime.").max(200, "Ime je predugačko."),
+  ship_phone: optionalText("Telefon", 40),
+  ship_address: optionalText("Adresa", 300),
+  ship_city: optionalText("Grad", 120),
+  ship_postal_code: optionalText("Poštanski broj", 20),
+  ship_note: optionalText("Napomena", 1000),
+});
