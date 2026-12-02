@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import type { PayoutCandidate } from "@/db/finance";
@@ -47,6 +47,8 @@ export function NewPayoutDialog({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // Poštarina upisana u dijalogu, po porudžbini (string — prazno polje = nije uneta).
   const [shipEdits, setShipEdits] = useState<Map<string, string>>(new Map());
+  // Pretraga liste po broju porudžbine ili imenu kupca (ne dira izbor).
+  const [search, setSearch] = useState("");
   // Dan za koji je selekcija pred-čekirana — okida ponovni preset pri promeni datuma.
   const [presetDay, setPresetDay] = useState<string | null>(null);
 
@@ -81,6 +83,15 @@ export function NewPayoutDialog({
 
   const amountNum = Number(amount) || 0;
   const diff = amountNum - otkupTotal;
+
+  const visible = useMemo(() => {
+    const q = normSearch(search.trim());
+    if (!q) return candidates;
+    return candidates.filter(
+      (c) =>
+        String(c.woo_order_id ?? "").includes(q) || normSearch(c.ship_name ?? "").includes(q),
+    );
+  }, [candidates, search]);
 
   function toggle(id: string) {
     setSelected((prev) => {
@@ -122,6 +133,7 @@ export function NewPayoutDialog({
       setNotes("");
       setSelected(new Set());
       setShipEdits(new Map());
+      setSearch("");
       router.refresh();
     });
   }
@@ -131,7 +143,10 @@ export function NewPayoutDialog({
       open={open}
       onOpenChange={(o) => {
         setOpen(o);
-        if (!o) setPresetDay(null); // sledeće otvaranje ponovo pred-čekira T−1
+        if (!o) {
+          setPresetDay(null); // sledeće otvaranje ponovo pred-čekira T−1
+          setSearch("");
+        }
       }}
     >
       <DialogTrigger asChild>
@@ -202,6 +217,18 @@ export function NewPayoutDialog({
             </span>
           </div>
 
+          {candidates.length > 0 && (
+            <div className="relative">
+              <Search className="text-ink-faint pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
+              <Input
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Pretraga po broju porudžbine ili kupcu…"
+              />
+            </div>
+          )}
+
           {/* Kandidati — poštarina se može upisati odmah (zaboravljena na „Poslato") */}
           {candidates.length > 0 && (
             <div className="eyebrow text-ink-faint -mb-2 hidden justify-end gap-3 px-4 sm:flex">
@@ -214,8 +241,10 @@ export function NewPayoutDialog({
               <p className="text-ink-soft px-4 py-6 text-sm">
                 Nema isporučenih neuplaćenih XExpress porudžbina.
               </p>
+            ) : visible.length === 0 ? (
+              <p className="text-ink-soft px-4 py-6 text-sm">Nema porudžbina za ovu pretragu.</p>
             ) : (
-              candidates.map((c) => {
+              visible.map((c) => {
                 const isT1 = c.delivered_at && belgradeDate(c.delivered_at) === targetDay;
                 const ship = shippingInput(c);
                 return (
@@ -276,4 +305,13 @@ export function NewPayoutDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Pretraga bez obzira na velika slova i dijakritike („Čolić" = „colic", „Đorđević" = „djordjevic"). */
+function normSearch(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/đ/g, "dj")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 }
