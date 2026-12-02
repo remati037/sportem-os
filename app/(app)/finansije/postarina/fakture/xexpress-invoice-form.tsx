@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+import { StatusPill } from "../../../porudzbine/status-pill";
 import { createXexpressInvoice, updateXexpressInvoice } from "../../actions";
 
 /*
@@ -30,6 +31,8 @@ type SelectableOrder = {
   ship_name: string | null;
   shipping_charged: number | null;
   shipping_actual: number | null;
+  status_name: string | null;
+  status_color: string | null;
 };
 
 type EditInvoice = {
@@ -68,6 +71,8 @@ export function XexpressInvoiceForm({
         ship_name: l.ship_name,
         shipping_charged: l.shipping_charged,
         shipping_actual: l.shipping_actual,
+        status_name: l.status_name,
+        status_color: l.status_color,
       })),
       ...candidates,
     ],
@@ -274,6 +279,9 @@ export function XexpressInvoiceForm({
                       <span className="text-ink-soft min-w-0 flex-1 truncate text-sm">
                         {o.ship_name ?? "—"}
                       </span>
+                      {o.status_name ? (
+                        <StatusPill name={o.status_name} color={o.status_color} />
+                      ) : null}
                       <span className="num text-ink-faint hidden text-xs sm:inline">
                         {o.ordered_at ? datum(o.ordered_at) : "—"}
                       </span>

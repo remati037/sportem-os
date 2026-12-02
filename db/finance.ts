@@ -682,7 +682,27 @@ export type XexpressCandidate = {
   ship_name: string | null;
   shipping_charged: number | null;
   shipping_actual: number | null;
+  status_name: string | null; // trenutni status porudžbine (prikaz u formi)
+  status_color: string | null;
 };
+
+type XexpressOrderRaw = {
+  id: string;
+  woo_order_id: number | null;
+  ordered_at: string | null;
+  ship_name: string | null;
+  shipping_charged: number | null;
+  shipping_actual: number | null;
+  status: { name: string; color: string | null } | { name: string; color: string | null }[] | null;
+};
+
+const XEXPRESS_ORDER_SELECT =
+  "id, woo_order_id, ordered_at, ship_name, shipping_charged, shipping_actual, status:order_statuses(name, color)";
+
+function flattenXexpressOrder({ status, ...r }: XexpressOrderRaw): XexpressCandidate {
+  const st = Array.isArray(status) ? (status[0] ?? null) : status;
+  return { ...r, status_name: st?.name ?? null, status_color: st?.color ?? null };
+}
 
 /**
  * Granica istorije: `ordered_at` najstarije porudžbine koja je već na nekoj
@@ -717,12 +737,13 @@ export async function getEligibleXexpressOrders(): Promise<XexpressCandidate[]> 
   const supabase = await createClient();
   let query = supabase
     .from("orders")
-    .select("id, woo_order_id, ordered_at, ship_name, shipping_charged, shipping_actual")
+    .select(XEXPRESS_ORDER_SELECT)
     .eq("delivery_method", "xexpress")
     .is("xexpress_invoice_id", null);
   if (boundary) query = query.gte("ordered_at", boundary);
   const ordered = query.order("ordered_at", { ascending: false }).order("id", { ascending: true });
-  return await selectAll<XexpressCandidate>("kandidati za XExpress fakturu", () => ordered);
+  const rows = await selectAll<XexpressOrderRaw>("kandidati za XExpress fakturu", () => ordered);
+  return rows.map(flattenXexpressOrder);
 }
 
 export type XexpressInvoiceRow = XexpressPnl & {
@@ -794,6 +815,8 @@ export type XexpressOrderLine = {
   ship_name: string | null;
   shipping_charged: number | null;
   shipping_actual: number | null;
+  status_name: string | null;
+  status_color: string | null;
   pdv: number; // PDV te porudžbine
   ukupno: number; // osnovica + pdv te porudžbine
   rezultat: number; // shipping_charged − ukupno
@@ -825,21 +848,15 @@ export async function getXexpressInvoiceDetail(id: string): Promise<XexpressInvo
   if (!inv) return null;
   const invoice = inv as XexpressInvoiceDetail["invoice"];
 
-  const rows = await selectAll<{
-    id: string;
-    woo_order_id: number | null;
-    ordered_at: string | null;
-    ship_name: string | null;
-    shipping_charged: number | null;
-    shipping_actual: number | null;
-  }>("XExpress faktura: vezane porudžbine", () =>
+  const rawRows = await selectAll<XexpressOrderRaw>("XExpress faktura: vezane porudžbine", () =>
     supabase
       .from("orders")
-      .select("id, woo_order_id, ordered_at, ship_name, shipping_charged, shipping_actual")
+      .select(XEXPRESS_ORDER_SELECT)
       .eq("xexpress_invoice_id", id)
       .order("ordered_at", { ascending: true })
       .order("id", { ascending: true }),
   );
+  const rows = rawRows.map(flattenXexpressOrder);
 
   const orders: XexpressOrderLine[] = rows.map((r) => {
     const base = r.shipping_actual ?? 0;
