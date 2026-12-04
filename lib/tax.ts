@@ -39,3 +39,22 @@ export function formatRateBp(bp: number): string {
 }
 
 export type TaxRate = { month: string; rateBp: number }; // month = YYYY-MM
+
+/**
+ * Porez na uplatu poštarine: drug uplati `paid`, a sa salda se skida bruto
+ * (`paid + porez`), gde je porez udeo stope u bruto iznosu:
+ * porez = round(paid × bp / (10000 − bp)). 74.300 bruto @ 20 % → uplaćeno 59.440,
+ * porez 14.860. Radi i za delimičnu uplatu i za negativan predznak.
+ */
+export function postageTaxOf(paid: number, taxRateBp: number): number {
+  if (taxRateBp <= 0 || taxRateBp >= 10000 || paid === 0) return 0;
+  const t = Math.round((Math.abs(paid) * taxRateBp) / (10000 - taxRateBp));
+  return paid < 0 ? -t : t;
+}
+
+/** Očekivana uplata za bruto saldo posle poreza: round(saldo × (1 − stopa)). */
+export function postageNetOf(gross: number, taxRateBp: number): number {
+  if (taxRateBp <= 0) return gross;
+  const n = Math.round((Math.abs(gross) * (10000 - taxRateBp)) / 10000);
+  return gross < 0 ? -n : n;
+}

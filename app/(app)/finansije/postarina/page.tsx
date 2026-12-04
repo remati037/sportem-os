@@ -8,6 +8,7 @@ import {
   listXexpressInvoices,
 } from "@/db/finance";
 import { rsd, num, datum } from "@/lib/format";
+import { formatRateBp } from "@/lib/tax";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/patterns/empty-state";
 import {
@@ -232,7 +233,8 @@ export default async function PostarinaPage() {
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="eyebrow bg-surface-2 h-9 px-4">Datum</TableHead>
                   <TableHead className="eyebrow bg-surface-2 h-9 px-4">Ko → kome</TableHead>
-                  <TableHead className="eyebrow bg-surface-2 h-9 px-4 text-right">Iznos</TableHead>
+                  <TableHead className="eyebrow bg-surface-2 h-9 px-4 text-right">Uplaćeno</TableHead>
+                  <TableHead className="eyebrow bg-surface-2 h-9 px-4 text-right">Porez</TableHead>
                   <TableHead className="eyebrow bg-surface-2 h-9 px-4">Stanje</TableHead>
                   <TableHead className="eyebrow bg-surface-2 h-9 px-4">Napomena</TableHead>
                 </TableRow>
@@ -247,7 +249,12 @@ export default async function PostarinaPage() {
                       </TableCell>
                       <TableCell className="text-ink px-4 py-2.5">{dir.label}</TableCell>
                       <TableCell className="num text-ink px-4 py-2.5 text-right font-medium">
-                        {rsd(Math.abs(s.amount))}
+                        {rsd(Math.abs(s.amount - s.tax_amount))}
+                      </TableCell>
+                      <TableCell className="num text-ink-soft px-4 py-2.5 text-right">
+                        {s.tax_amount !== 0
+                          ? `${rsd(Math.abs(s.tax_amount))} (${formatRateBp(s.tax_rate_bp)})`
+                          : "—"}
                       </TableCell>
                       <TableCell
                         className={
@@ -277,9 +284,20 @@ export default async function PostarinaPage() {
                 <MobileCard key={s.id} ariaLabel={`Uplata ${datum(s.settled_at)}`}>
                   <MobileCardHeader
                     title={<span className="num">{datum(s.settled_at)}</span>}
-                    trailing={<span className="num font-medium">{rsd(Math.abs(s.amount))}</span>}
+                    trailing={
+                      <span className="num font-medium">
+                        {rsd(Math.abs(s.amount - s.tax_amount))}
+                      </span>
+                    }
                   />
                   <div className="mt-3 space-y-1.5">
+                    {s.tax_amount !== 0 ? (
+                      <MobileCardField label="Porez">
+                        <span className="num">
+                          {rsd(Math.abs(s.tax_amount))} ({formatRateBp(s.tax_rate_bp)})
+                        </span>
+                      </MobileCardField>
+                    ) : null}
                     <MobileCardField label="Ko → kome">
                       <span>{dir.label}</span>
                     </MobileCardField>

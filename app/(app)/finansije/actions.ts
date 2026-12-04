@@ -11,6 +11,7 @@ import { chunked, must, mustRows, selectAll, selectAllIn } from "@/lib/supabase/
 import { previousWorkingDay } from "@/lib/date-belgrade";
 import { APP_STATUS } from "@/lib/woo";
 import { getSaldoPostarine } from "@/db/finance";
+import { postageTaxOf } from "@/lib/tax";
 import {
   createPayoutSchema,
   updatePayoutSchema,
@@ -586,13 +587,17 @@ export async function settlePostage(input: SettlePostageInput): Promise<FinanceA
 
   const parsed = settlePostageSchema.safeParse(input);
   if (!parsed.success) return { error: firstZodError(parsed.error) };
-  const { amount, notes } = parsed.data;
+  const { amount: paid, tax_rate_bp, notes } = parsed.data;
+  // `paid` = stvarno uplaćeno; sa salda se skida bruto (uplaćeno + porez).
+  const tax_amount = postageTaxOf(paid, tax_rate_bp);
 
   const { balance } = await getSaldoPostarine();
 
   const supabase = await createClient();
   const { error } = await supabase.from("postage_settlements").insert({
-    amount,
+    amount: paid + tax_amount,
+    tax_rate_bp: tax_amount === 0 ? 0 : tax_rate_bp,
+    tax_amount,
     balance_before: balance,
     notes,
     created_by: userId,

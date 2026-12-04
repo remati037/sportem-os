@@ -124,10 +124,17 @@ export const markInvoicePaidSchema = z.object({
 
 export const settlePostageSchema = z.object({
   // Saldo poštarine može biti negativan (Sportem naplatio manje nego što košta) —
-  // zato BEZ .min(0); poravnanje ide sa predznakom.
+  // zato BEZ .min(0); poravnanje ide sa predznakom. `amount` = STVARNO UPLAĆENO.
   amount: z.coerce
     .number({ message: "Unesite iznos." })
     .int("Iznos mora biti ceo broj (RSD)."),
+  // Porez u baznim poenima (2000 = 20 %); 0 = bez poreza.
+  tax_rate_bp: z.coerce
+    .number({ message: "Neispravna stopa poreza." })
+    .int("Neispravna stopa poreza.")
+    .min(0, "Porez ne može biti negativan.")
+    .max(9999, "Porez mora biti manji od 100 %.")
+    .default(0),
   notes: optionalNote,
 });
 

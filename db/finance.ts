@@ -627,6 +627,8 @@ export async function getSaldoPostarine(): Promise<PostageBalance> {
 export type PostageSettlementRow = {
   id: string;
   amount: number;
+  tax_rate_bp: number;
+  tax_amount: number;
   settled_at: string;
   balance_before: number | null;
   notes: string | null;
@@ -638,7 +640,7 @@ export async function listPostageSettlements(): Promise<PostageSettlementRow[]> 
   return await selectAll<PostageSettlementRow>("istorija poravnanja poštarine", () =>
     supabase
       .from("postage_settlements")
-      .select("id, amount, settled_at, balance_before, notes")
+      .select("id, amount, tax_rate_bp, tax_amount, settled_at, balance_before, notes")
       .order("settled_at", { ascending: false })
       .order("created_at", { ascending: false })
       .order("id", { ascending: true }),
