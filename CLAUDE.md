@@ -791,3 +791,8 @@ npm run icons          # regeneriši PWA ikonice
 - **Pravila:** Admin + Menadžer; **samo dok je status „Kreirano"** (po IMENU — dugme se ne prikazuje, server odbija). Menja SAMO snapshot `orders.ship_name/ship_phone/ship_address/ship_city/ship_postal_code/ship_note` (telefon kroz `normalizePhone`, prazan dozvoljen, nevažeći odbijen; ime obavezno). `customers`, stavke, cene i e-mail se ne diraju. Promena telefona automatski menja `ship_phone_norm` (generisana kolona) → spajanje u Kupcima prati novi broj.
 - **Woo:** best-effort PUT `shipping` (ime podeljeno na prvi razmak → first/last) + `customer_note` kroz `updateWooOrderShipping` (`lib/woo-client.ts`); greška → Sentry + „(WooCommerce nije ažuriran…)" u poruci, app promena ostaje. Nema petlje — webhook `order.updated` adresu nikad ne prepisuje. Bez migracije.
 
+
+**Dashboard: kartica „Stvarna zarada" (8.12.2026, potvrđeno sa korisnikom):**
+- Zarada SAMO od porudžbina za koje je novac stigao: kreirane u periodu (`ordered_at`, Beograd — kao ostale kartice), status **Isporučeno** (po imenu) i naplaćene: (1) lična/keš prodaja `payment_status='kes'`, (2) XExpress fakturisana (`orders.invoice_id` postavljen, uklj. `ISTORIJA-BACKFILL`), (3) XExpress keš uplata (`payouts.settlement='kes'` + `cash_received_at`). Zarada iz zamrznutih `order_items`.
+- „Posle poreza": porez SAMO na XExpress (2 i 3), po stopi **uplate** (`payouts.tax_rate_bp`, `taxOf` nad zbirom zarade porudžbina iste uplate — kao faktura i „Drug mi duguje"); NE po mesečnoj stopi iz `tax_months`. Lične keš prodaje bez poreza.
+- Kod: `db/realized.ts` (`computeRealizedEarnings`), kartica u `app/(app)/page.tsx` sa poređenjem prema prethodnom periodu. Bez migracije, samo čita.

@@ -5,6 +5,7 @@ import { getDashboardMetrics } from "@/db/dashboard";
 import { computePeriodMetrics } from "@/db/metrics";
 import { getDashboardCharts } from "@/db/dashboard-charts";
 import { getPdvTurnover } from "@/db/pdv";
+import { computeRealizedEarnings } from "@/db/realized";
 import { rsd, num } from "@/lib/format";
 import { comparisonRange, resolvePeriod } from "@/lib/period";
 import { formatRateBp } from "@/lib/tax";
@@ -42,15 +43,22 @@ export default async function DashboardPage({
   const afterTax = sp.porez === "1";
   const cmp = comparisonRange(period);
 
-  const [metrics, charts, current, previous, pdv] = await Promise.all([
+  const cutCurrent = cmp && cmp.current.to !== period.to ? cmp.current : null;
+  const [metrics, charts, current, previous, pdv, real, realCurrent, realPrevious] = await Promise.all([
     getDashboardMetrics({ from: period.from, to: period.to }),
     getDashboardCharts({ from: period.from, to: period.to }),
     // Tekući period isečen na „danas" — računa se zasebno samo kad se seče.
-    cmp && cmp.current.to !== period.to ? computePeriodMetrics(cmp.current) : null,
+    cutCurrent ? computePeriodMetrics(cutCurrent) : null,
     cmp ? computePeriodMetrics(cmp.previous) : null,
     // PDV prag — klizno 12 meseci, nezavisno od filtera perioda.
     getPdvTurnover(),
+    // Stvarna zarada — samo isporučene i naplaćene (faktura / keš).
+    computeRealizedEarnings({ from: period.from, to: period.to }),
+    cutCurrent ? computeRealizedEarnings(cutCurrent) : null,
+    cmp ? computeRealizedEarnings(cmp.previous) : null,
   ]);
+  const realBase = realCurrent ?? real;
+  const realOf = (r: typeof real) => (afterTax ? r.zaradaPosle : r.zarada);
 
   const base = current ?? metrics;
   const vs = cmp?.label ?? "";
@@ -86,7 +94,7 @@ export default async function DashboardPage({
       {/* Metrike perioda */}
       <div
         className={
-          "mb-6 grid grid-cols-2 gap-4 " + (afterTax ? "md:grid-cols-3 lg:grid-cols-5" : "md:grid-cols-4")
+          "mb-6 grid grid-cols-2 gap-4 " + (afterTax ? "md:grid-cols-3" : "md:grid-cols-3 lg:grid-cols-5")
         }
       >
         <MetricCard
@@ -101,6 +109,17 @@ export default async function DashboardPage({
           hint={`Troškovi ${rsd(metrics.troskovi)}`}
           tone={netoOf(metrics) >= 0 ? "ink" : "warning"}
           delta={previous ? pctDelta(netoOf(base), netoOf(previous), vs, rsd) : null}
+        />
+        <MetricCard
+          label={afterTax ? "Stvarna zarada posle poreza" : "Stvarna zarada"}
+          value={rsd(realOf(real))}
+          hint={
+            afterTax
+              ? `Porez ${rsd(real.porez)} · ${num(real.broj)} naplaćenih`
+              : `${num(real.broj)} isporučenih i naplaćenih` +
+                (real.brojKes > 0 ? ` (${num(real.brojKes)} keš)` : "")
+          }
+          delta={realPrevious ? pctDelta(realOf(realBase), realOf(realPrevious), vs, rsd) : null}
         />
         <MetricCard
           label="Porudžbine"
