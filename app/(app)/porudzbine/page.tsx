@@ -74,6 +74,7 @@ export default async function PorudzbinePage({
   const flow: FlowIds = {
     created: statuses.find((s) => s.name === APP_STATUS.created)?.id,
     sent: statuses.find((s) => s.name === APP_STATUS.sent)?.id,
+    driver: statuses.find((s) => s.name === APP_STATUS.driver)?.id,
     delivered: statuses.find((s) => s.name === APP_STATUS.delivered)?.id,
     cancelled: statuses.find((s) => s.name === APP_STATUS.cancelled)?.id,
     returned: statuses.find((s) => s.name === APP_STATUS.returned)?.id,

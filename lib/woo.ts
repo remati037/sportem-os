@@ -204,6 +204,7 @@ export function isWooCancelled(status: string): boolean {
 export const APP_STATUS = {
   created: "Kreirano",
   sent: "Poslato",
+  driver: "Slaviša vozi",
   delivered: "Isporučeno",
   cancelled: "Otkazano",
   returned: "Vraćeno",
@@ -218,6 +219,16 @@ export const CANCELLED_STATUS_NAMES: readonly string[] = [
   APP_STATUS.cancelled,
   APP_STATUS.returned,
 ];
+
+/**
+ * „Na putu" statusi — isti lifecycle (`shipped_at`). „Slaviša vozi" je interna
+ * oznaka da robu vozi naš vozač, a ne kurir.
+ */
+export const SHIPPED_STATUS_NAMES: readonly string[] = [APP_STATUS.sent, APP_STATUS.driver];
+
+export function isShippedStatusName(name: string): boolean {
+  return SHIPPED_STATUS_NAMES.includes(name);
+}
 
 export function isCancelStatusName(name: string): boolean {
   return CANCELLED_STATUS_NAMES.includes(name);
@@ -235,6 +246,8 @@ export function wooStatusForApp(appStatusName: string): string | null {
       return "processing";
     case APP_STATUS.sent:
       return "processing";
+    case APP_STATUS.driver:
+      return null; // samo interno — Woo status se ne dira
     case APP_STATUS.delivered:
       return "completed";
     case APP_STATUS.cancelled:

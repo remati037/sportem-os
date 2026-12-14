@@ -412,7 +412,9 @@ export function createAiTools(
       "Lista porudžbina u periodu (najnovije prve, najviše 50) sa filterima: status, način isporuke, deo imena kupca ili grada. Za „pokaži porudžbine…”, „ko je naručio…”.",
       z.object({
         ...period,
-        status: z.enum(["Kreirano", "Poslato", "Isporučeno", "Otkazano", "Vraćeno"]).optional(),
+        status: z
+          .enum(["Kreirano", "Poslato", "Slaviša vozi", "Isporučeno", "Otkazano", "Vraćeno"])
+          .optional(),
         nacin_isporuke: z.enum(["xexpress", "licno"]).optional(),
         kupac_ili_grad: z.string().max(100).optional(),
         limit: z.number().int().min(1).max(50).default(20),

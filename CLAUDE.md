@@ -798,3 +798,9 @@ npm run icons          # regeneriši PWA ikonice
 - Kod: `db/realized.ts` (`computeRealizedEarnings`), kartica u `app/(app)/page.tsx` sa poređenjem prema prethodnom periodu. Bez migracije, samo čita.
 
 **Tatami pod — zarada podeljena na pola sa drugom (8.12.2026, potvrđeno sa korisnikom):** na tatamiju (SM087-1…-6) zarada se deli pola-pola sa drugom, pa je VP podignut sa 1.400 na **1.550** (MP 1.700 → zarada 150 RSD/m²). Izmenjeno u katalogu (buduće porudžbine to automatski zamrznu) i, uz izričitu potvrdu, u zamrznutim stavkama SVIH 10 decembarskih porudžbina (#4298, #4318, #4322, #4323, #4329, #4331, #4333, #4337, #4340, #4414 — nijedna nije bila na uplati ni fakturi). Stavke pre decembra nisu dirane. Jednokratno kroz service-role, nije kod.
+
+**Status „Slaviša vozi" (14.12.2026, na zahtev korisnika):**
+- Interni status „kao Poslato" — robu vozi naš vozač umesto kurira. `APP_STATUS.driver`; zajedno sa „Poslato" čini `SHIPPED_STATUS_NAMES` (`lib/woo.ts`): upisuje `shipped_at`, čisti `delivered_at`/`cancelled_at`.
+- **Ne gura se u WooCommerce** (`wooStatusForApp` → `null`); Woo se menja tek na sledećem koraku (npr. Isporučeno → `completed`).
+- Bulk „Označi poslato" ga preskače (već je na putu). Ne dira `delivery_method`, finansije ni stanje.
+- Migracija `20261214120000_status_slavisa_vozi.sql` (boja `#7C3AED`, redosled odmah iza „Poslato"). Naziv se traži po imenu — ne preimenovati u Podešavanjima bez izmene koda.

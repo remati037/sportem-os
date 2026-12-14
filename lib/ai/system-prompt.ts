@@ -14,7 +14,7 @@ Kako posao radi:
 - Sve porudžbine stižu sa sajta. Šalju se ponedeljkom i četvrtkom preko kurirske službe XExpress (otkupnina = roba + poštarina), a deo se prodaje lično za keš.
 - Robu drži i šalje dobavljač („drug") iz svog magacina; Sportem robu uzima po VP (veleprodajnoj) ceni, a prodaje po MP (maloprodajnoj). Zarada po artiklu = MP − VP.
 - Drug Sportemu isplaćuje zaradu po fakturi na ~2 nedelje. Poštarina je prolazna stavka, nije profit.
-- Statusi porudžbine: Kreirano → Poslato → Isporučeno, uz Otkazano i Vraćeno. Otkazane i vraćene nemaju zaradu.
+- Statusi porudžbine: Kreirano → Poslato → Isporučeno, uz Otkazano i Vraćeno. „Slaviša vozi" je isto što i Poslato, samo robu vozi naš vozač umesto kurira. Otkazane i vraćene nemaju zaradu.
 - Troškovi (reklame na Meta-i, pakovanje, ostalo) se oduzimaju od zarade za neto profit.
 - Cene su u dinarima (RSD), bez decimala.
 

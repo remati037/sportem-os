@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   APP_STATUS,
+  SHIPPED_STATUS_NAMES,
+  isShippedStatusName,
   CANCELLED_STATUS_NAMES,
   isCancelStatusName,
   normalizePhone,
@@ -385,7 +387,7 @@ export async function changeOrderStatus(
     // Snapshot/„plaćeno" se NE dira (odluka korisnika): menja se samo status +
     // cancelled_at. Porudžbina automatski ispada iz neto profita (status ≠ Isporučeno).
     patch.cancelled_at = order.cancelled_at ?? now;
-  } else if (target.name === APP_STATUS.sent) {
+  } else if (isShippedStatusName(target.name)) {
     patch.shipped_at = order.shipped_at ?? now;
     patch.delivered_at = null;
     patch.cancelled_at = null;
@@ -553,7 +555,7 @@ export async function markOrdersShipped(orderIds: string[]): Promise<OrderAction
   const { data: blockedStatuses } = await supabase
     .from("order_statuses")
     .select("id, name")
-    .in("name", [APP_STATUS.sent, APP_STATUS.delivered, ...CANCELLED_STATUS_NAMES]);
+    .in("name", [...SHIPPED_STATUS_NAMES, APP_STATUS.delivered, ...CANCELLED_STATUS_NAMES]);
   const blockedIds = new Set((blockedStatuses ?? []).map((s) => s.id));
 
   const { data: orders } = await supabase
@@ -691,7 +693,7 @@ export async function changeOrdersStatus(
     // prelaz unazad čisti „buduće" timestamp-ove, custom status samo status_id.
     if (cancelTarget) {
       patch.cancelled_at = order.cancelled_at ?? now;
-    } else if (target.name === APP_STATUS.sent) {
+    } else if (isShippedStatusName(target.name)) {
       patch.shipped_at = order.shipped_at ?? now;
       patch.delivered_at = null;
       patch.cancelled_at = null;

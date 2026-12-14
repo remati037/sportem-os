@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Banknote, Send, PackageCheck, Undo2, RotateCcw } from "lucide-react";
+import { Banknote, Send, PackageCheck, Truck, Undo2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import type { OrderStatusRow } from "@/db/orders";
@@ -35,6 +35,7 @@ const initial: OrderActionState = { error: null };
 export type FlowIds = {
   created?: string;
   sent?: string;
+  driver?: string;
   delivered?: string;
   cancelled?: string;
   returned?: string;
@@ -135,6 +136,19 @@ export function OrderStatusControl({
             }
           />
         ) : null}
+        {flow.driver && currentStatusId !== flow.driver && !isCancelled ? (
+          <ConfirmDialog
+            title="Slaviša vozi?"
+            description="Porudžbina prelazi u status Slaviša vozi. WooCommerce se ne menja."
+            confirmLabel="Slaviša vozi"
+            onConfirm={() => changeTo(flow.driver!)}
+            trigger={
+              <Button size="sm" variant="subtle" disabled={pending}>
+                <Truck /> Slaviša vozi
+              </Button>
+            }
+          />
+        ) : null}
         {flow.delivered && currentStatusId !== flow.delivered && !isCancelled ? (
           <ConfirmDialog
             title="Označiti kao isporučeno?"
@@ -144,7 +158,12 @@ export function OrderStatusControl({
             trigger={
               <Button
                 size="sm"
-                variant={currentStatusId === flow.sent ? "primary" : "subtle"}
+                variant={
+                  currentStatusId === flow.sent ||
+                  (flow.driver && currentStatusId === flow.driver)
+                    ? "primary"
+                    : "subtle"
+                }
                 disabled={pending}
               >
                 <PackageCheck /> Označi isporučeno
