@@ -810,3 +810,7 @@ npm run icons          # regeneriši PWA ikonice
 - Upis ide kroz `after()` (service role) i nikad ne obara preusmerenje. Ne broje se botovi/pregledi linka, prefetch ni HEAD. Broji se svako otvaranje, ne jedinstveni ljudi; IP se ne čuva.
 - **Prikaz:** kartica na dnu Dashboarda (`qr-card.tsx`, `db/qr.ts`) — ukupno, u periodu, poslednje. Greška upita → „—", Dashboard ne pada.
 - **Migracija `20261224120000_qr_skeniranja.sql`:** `qr_scans` (`code`, `device`, `scanned_at`); select admin+manager, bez write politike, Logistika ništa. **Pre produkcije: `supabase db push`.**
+
+**Izbor kolona u listi porudžbina (24.12.2026, na zahtev korisnika):**
+- Meni „Kolone" iznad tabele (`porudzbine/order-columns.tsx`, `ORDER_COLUMNS` = jedini spisak kolona). Izbor se pamti **po uređaju** (`localStorage`, ključ `sportem.porudzbine.kolone`), važi i za mobilne kartice. Podrazumevano: Datum, Kupac, Grad, Status, Iznos.
+- „Br." i oznake (Zvati pre slanja, Nedostaje VP, Za proveru, Rizičan kupac) su uvek vidljivi. Bez migracije.

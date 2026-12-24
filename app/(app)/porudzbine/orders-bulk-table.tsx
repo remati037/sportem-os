@@ -7,14 +7,14 @@ import { ChevronDown, FileText, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import type { OrderListRow, OrderStatusRow } from "@/db/orders";
-import { rsd, datum } from "@/lib/format";
+import { datum } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import {
   MobileCard,
   MobileCardField,
   MobileCardHeader,
   MobileCardList,
 } from "@/components/patterns/mobile-card-list";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 
+import { OrderColumnsMenu, OrderFlags, useOrderColumns } from "./order-columns";
 import { StatusPill } from "./status-pill";
 import { markOrdersShipped, changeOrdersStatus } from "./actions";
 import type { FlowIds } from "./[id]/order-status-control";
@@ -77,6 +78,7 @@ export function OrdersBulkTable({
     needsReason: boolean;
   } | null>(null);
   const [reason, setReason] = useState("");
+  const { visible, columns, toggle: toggleColumn, reset: resetColumns } = useOrderColumns();
 
   const pageIds = useMemo(() => orders.map((o) => o.id), [orders]);
   const allSelected = selected.size > 0 && pageIds.every((id) => selected.has(id));
@@ -237,6 +239,10 @@ export function OrdersBulkTable({
         </DialogContent>
       </Dialog>
 
+      <div className="mb-3 flex justify-end">
+        <OrderColumnsMenu visible={visible} onToggle={toggleColumn} onReset={resetColumns} />
+      </div>
+
       {/* Desktop tabela */}
       <div className="border-border bg-surface shadow-soft hidden overflow-x-auto rounded-lg border md:block">
         <Table>
@@ -252,10 +258,11 @@ export function OrdersBulkTable({
                 />
               </TableHead>
               <TableHead className="eyebrow bg-surface-2 h-9 px-4">Br.</TableHead>
-              <TableHead className="eyebrow bg-surface-2 h-9 px-4">Datum</TableHead>
-              <TableHead className="eyebrow bg-surface-2 h-9 px-4">Kupac</TableHead>
-              <TableHead className="eyebrow bg-surface-2 h-9 px-4">Status</TableHead>
-              <TableHead className="eyebrow bg-surface-2 h-9 px-4 text-right">Iznos</TableHead>
+              {columns.map((c) => (
+                <TableHead key={c.key} className={cn("eyebrow bg-surface-2 h-9 px-4", c.headClass)}>
+                  {c.label}
+                </TableHead>
+              ))}
               <TableHead className="eyebrow bg-surface-2 h-9 px-4" />
             </TableRow>
           </TableHeader>
@@ -279,30 +286,14 @@ export function OrdersBulkTable({
                     </span>
                   </Link>
                 </TableCell>
-                <TableCell className="num text-ink-soft px-4 py-2.5">
-                  {o.ordered_at ? datum(o.ordered_at) : "—"}
-                </TableCell>
-                <TableCell className="text-ink px-4 py-2.5">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {o.ship_name ?? o.customer?.name ?? "—"}
-                    {o.call_first ? <Badge variant="warning">Zvati pre slanja</Badge> : null}
-                  </span>
-                </TableCell>
+                {columns.map((c) => (
+                  <TableCell key={c.key} className={cn("px-4 py-2.5", c.cellClass)}>
+                    {c.render(o)}
+                  </TableCell>
+                ))}
                 <TableCell className="px-4 py-2.5">
-                  {o.status ? <StatusPill name={o.status.name} color={o.status.color} /> : "—"}
-                </TableCell>
-                <TableCell className="num px-4 py-2.5 text-right">
-                  {o.goods_total != null ? rsd(o.goods_total) : "—"}
-                </TableCell>
-                <TableCell className="px-4 py-2.5">
-                  <span className="flex items-center justify-end gap-1.5">
-                    {o.needs_vp ? <Badge variant="warning">Nedostaje VP</Badge> : null}
-                    {o.needs_review ? <Badge variant="danger">Za proveru</Badge> : null}
-                    {o.risky_cancel_count > 0 ? (
-                      <Badge variant="danger">
-                        Rizičan kupac{o.risky_cancel_count > 1 ? ` (${o.risky_cancel_count})` : ""}
-                      </Badge>
-                    ) : null}
+                  <span className="flex flex-wrap items-center justify-end gap-1.5">
+                    <OrderFlags order={o} />
                   </span>
                 </TableCell>
               </TableRow>
@@ -335,30 +326,31 @@ export function OrdersBulkTable({
               }
               subtitle={
                 <span>
-                  {o.ordered_at ? datum(o.ordered_at) : "—"} ·{" "}
-                  {o.ship_name ?? o.customer?.name ?? "—"}
+                  {[
+                    visible.includes("datum") && o.ordered_at ? datum(o.ordered_at) : null,
+                    visible.includes("kupac") ? (o.ship_name ?? o.customer?.name) : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               }
               trailing={
-                o.status ? <StatusPill name={o.status.name} color={o.status.color} /> : null
+                visible.includes("status") && o.status ? (
+                  <StatusPill name={o.status.name} color={o.status.color} />
+                ) : null
               }
             />
             <div className="mt-3 space-y-1.5">
-              <MobileCardField label="Iznos">
-                <span className="num font-medium">
-                  {o.goods_total != null ? rsd(o.goods_total) : "—"}
-                </span>
-              </MobileCardField>
+              {columns
+                .filter((c) => !["datum", "kupac", "status"].includes(c.key))
+                .map((c) => (
+                  <MobileCardField key={c.key} label={c.label}>
+                    {c.render(o)}
+                  </MobileCardField>
+                ))}
               {o.needs_vp || o.needs_review || o.risky_cancel_count > 0 || o.call_first ? (
                 <div className="relative z-10 flex flex-wrap gap-1.5">
-                  {o.call_first ? <Badge variant="warning">Zvati pre slanja</Badge> : null}
-                  {o.needs_vp ? <Badge variant="warning">Nedostaje VP</Badge> : null}
-                  {o.needs_review ? <Badge variant="danger">Za proveru</Badge> : null}
-                  {o.risky_cancel_count > 0 ? (
-                    <Badge variant="danger">
-                      Rizičan kupac{o.risky_cancel_count > 1 ? ` (${o.risky_cancel_count})` : ""}
-                    </Badge>
-                  ) : null}
+                  <OrderFlags order={o} />
                 </div>
               ) : null}
             </div>

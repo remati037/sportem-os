@@ -26,6 +26,12 @@ export type OrderListRow = {
   /** Ime primaoca (snapshot na porudžbini) — prikaz „Kupac" u listi. */
   ship_name: string | null;
   ship_phone: string | null;
+  ship_address: string | null;
+  ship_city: string | null;
+  ship_postal_code: string | null;
+  ship_note: string | null;
+  delivery_method: string;
+  payment_status: string;
   status: { name: string; color: string | null } | null;
   customer: {
     name: string | null;
@@ -89,7 +95,7 @@ export type OrderDetail = {
 };
 
 const LIST_COLS =
-  "id, woo_order_id, ordered_at, goods_total, needs_vp, needs_review, ship_name, ship_phone, ship_phone_norm, customer_id, status:order_statuses(name, color), customer:customers(name, phone, email, phone_norm)";
+  "id, woo_order_id, ordered_at, goods_total, needs_vp, needs_review, ship_name, ship_phone, ship_address, ship_city, ship_postal_code, ship_note, delivery_method, payment_status, ship_phone_norm, customer_id, status:order_statuses(name, color), customer:customers(name, phone, email, phone_norm)";
 
 export type OrderFilters = {
   statusId?: string;
