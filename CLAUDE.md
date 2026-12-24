@@ -804,3 +804,9 @@ npm run icons          # regeneriši PWA ikonice
 - **Ne gura se u WooCommerce** (`wooStatusForApp` → `null`); Woo se menja tek na sledećem koraku (npr. Isporučeno → `completed`).
 - Bulk „Označi poslato" ga preskače (već je na putu). Ne dira `delivery_method`, finansije ni stanje.
 - Migracija `20261214120000_status_slavisa_vozi.sql` (boja `#7C3AED`, redosled odmah iza „Poslato"). Naziv se traži po imenu — ne preimenovati u Podešavanjima bez izmene koda.
+
+**Skeniranja QR koda sa vizit kartice (24.12.2026, na zahtev korisnika):**
+- **Tok:** štampani QR → `sportem.rs/vizit` (302 u `.htaccess`, van ovog repoa) → `app.sportem.rs/vizit` (`app/vizit/route.ts`, javna ruta u `PUBLIC_PATHS`) → sajt sa `utm_source=vizitkarta`. **Rutu `/vizit` ne brisati** — kartice su odštampane. Odredište se menja u `lib/qr.ts` (`QR_VIZIT_TARGET`).
+- Upis ide kroz `after()` (service role) i nikad ne obara preusmerenje. Ne broje se botovi/pregledi linka, prefetch ni HEAD. Broji se svako otvaranje, ne jedinstveni ljudi; IP se ne čuva.
+- **Prikaz:** kartica na dnu Dashboarda (`qr-card.tsx`, `db/qr.ts`) — ukupno, u periodu, poslednje. Greška upita → „—", Dashboard ne pada.
+- **Migracija `20261224120000_qr_skeniranja.sql`:** `qr_scans` (`code`, `device`, `scanned_at`); select admin+manager, bez write politike, Logistika ništa. **Pre produkcije: `supabase db push`.**

@@ -5,6 +5,7 @@ import { getDashboardMetrics } from "@/db/dashboard";
 import { computePeriodMetrics } from "@/db/metrics";
 import { getDashboardCharts } from "@/db/dashboard-charts";
 import { getPdvTurnover } from "@/db/pdv";
+import { getQrScanStats } from "@/db/qr";
 import { computeRealizedEarnings } from "@/db/realized";
 import { rsd, num } from "@/lib/format";
 import { comparisonRange, resolvePeriod } from "@/lib/period";
@@ -14,6 +15,7 @@ import { DashboardCharts } from "./dashboard-charts";
 import { MetricCard, marginDelta, pctDelta } from "./metric-card";
 import { PdvCard } from "./pdv-card";
 import { PeriodFilter } from "./period-filter";
+import { QrCard } from "./qr-card";
 import { OrdersRefresh } from "./porudzbine/orders-refresh";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +46,7 @@ export default async function DashboardPage({
   const cmp = comparisonRange(period);
 
   const cutCurrent = cmp && cmp.current.to !== period.to ? cmp.current : null;
-  const [metrics, charts, current, previous, pdv, real, realCurrent, realPrevious] = await Promise.all([
+  const [metrics, charts, current, previous, pdv, real, realCurrent, realPrevious, qr] = await Promise.all([
     getDashboardMetrics({ from: period.from, to: period.to }),
     getDashboardCharts({ from: period.from, to: period.to }),
     // Tekući period isečen na „danas" — računa se zasebno samo kad se seče.
@@ -56,6 +58,7 @@ export default async function DashboardPage({
     computeRealizedEarnings({ from: period.from, to: period.to }),
     cutCurrent ? computeRealizedEarnings(cutCurrent) : null,
     cmp ? computeRealizedEarnings(cmp.previous) : null,
+    getQrScanStats({ from: period.from, to: period.to }),
   ]);
   const realBase = realCurrent ?? real;
   const realOf = (r: typeof real) => (afterTax ? r.zaradaPosle : r.zarada);
@@ -145,6 +148,10 @@ export default async function DashboardPage({
       <PdvCard data={pdv} />
 
       <DashboardCharts key={`${period.from}_${period.to}`} data={charts} afterTax={afterTax} />
+
+      <div className="mt-6">
+        <QrCard data={qr} periodLabel={period.label} />
+      </div>
     </main>
   );
 }

@@ -5,9 +5,10 @@ import { createServerClient } from "@supabase/ssr";
  * Javne rute — dostupne bez sesije (prijava + prihvat invite-a + webhookovi +
  * cron). `/api/webhooks` i `/api/cron` se sami autentifikuju (HMAC / CRON_SECRET),
  * pa ne smeju biti redirektovani na /prijava. Push subscribe/unsubscribe NISU
- * javni — traže sesiju (svaki korisnik svoje uređaje).
+ * javni — traže sesiju (svaki korisnik svoje uređaje). `/vizit` je QR sa vizit
+ * kartice: otvara ga bilo ko, samo broji i preusmerava na sajt.
  */
-const PUBLIC_PATHS = ["/prijava", "/postavi-lozinku", "/auth", "/api/webhooks", "/api/cron"];
+const PUBLIC_PATHS = ["/prijava", "/postavi-lozinku", "/auth", "/api/webhooks", "/api/cron", "/vizit"];
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
