@@ -36,10 +36,13 @@ import {
 const ALL = "all";
 
 const SEARCH_PLACEHOLDER: Record<string, string> = {
-  all: "Pretraga po broju, imenu, e-mailu ili telefonu…",
+  all: "Broj, ime, telefon, adresa, grad, proizvod…",
   name: "Pretraga po imenu…",
   email: "Pretraga po e-mailu…",
   phone: "Pretraga po telefonu…",
+  address: "Pretraga po adresi…",
+  city: "Pretraga po gradu…",
+  product: "Naziv proizvoda ili SKU…",
 };
 
 /** Sekundarni filteri koji se staginguju u panelu (ne pretraga/atribut). */
@@ -165,6 +168,9 @@ export function OrdersFilterBar({ statuses }: { statuses: OrderStatusRow[] }) {
           <SelectItem value="name">Ime</SelectItem>
           <SelectItem value="email">E-mail</SelectItem>
           <SelectItem value="phone">Telefon</SelectItem>
+          <SelectItem value="address">Adresa</SelectItem>
+          <SelectItem value="city">Grad</SelectItem>
+          <SelectItem value="product">Proizvod</SelectItem>
           <SelectItem value={ALL}>Sve</SelectItem>
         </SelectContent>
       </Select>

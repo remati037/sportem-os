@@ -8,6 +8,7 @@ import { chunked, must, mustRows, selectAll } from "@/lib/supabase/paginate";
 import { buildCancellationIndex, matchCancellations } from "@/db/customer-risk";
 import { CANCELLED_STATUS_NAMES } from "@/lib/woo";
 import { CALL_FIRST_FLAG } from "@/lib/customers";
+import { looseMatch, looseSearchPattern } from "@/lib/search-pattern";
 import { ordersWithFlag } from "@/db/customers";
 
 /*
@@ -97,6 +98,17 @@ export type OrderDetail = {
 const LIST_COLS =
   "id, woo_order_id, ordered_at, goods_total, needs_vp, needs_review, ship_name, ship_phone, ship_address, ship_city, ship_postal_code, ship_note, delivery_method, payment_status, ship_phone_norm, customer_id, status:order_statuses(name, color), customer:customers(name, phone, email, phone_norm)";
 
+export const ORDER_SEARCH_FIELDS = [
+  "all",
+  "name",
+  "email",
+  "phone",
+  "address",
+  "city",
+  "product",
+] as const;
+export type OrderSearchField = (typeof ORDER_SEARCH_FIELDS)[number];
+
 export type OrderFilters = {
   statusId?: string;
   deliveryMethod?: string;
@@ -107,10 +119,10 @@ export type OrderFilters = {
   /** Opseg `ordered_at` — YYYY-MM-DD stringovi (uključivi). */
   from?: string;
   to?: string;
-  /** Pretraga: broj porudžbine / ime kupca / telefon. */
+  /** Pretraga po polju iz `searchField`. */
   search?: string;
-  /** Polje pretrage: „all" (default) / „name" / „email" / „phone". */
-  searchField?: "all" | "name" | "email" | "phone";
+  /** Polje pretrage (podrazumevano „name"). */
+  searchField?: OrderSearchField;
   /** Samo rizični kupci (istorija otkazivanja/vraćanja po tel/e-mailu). */
   onlyRisky?: boolean;
   /** Paginacija (1-based). */
@@ -132,16 +144,32 @@ function sanitizeTerm(term: string): string {
   return term.replace(/[,()%]/g, " ").trim();
 }
 
+type OrderSearch = {
+  orParts: string[];
+  /** Uslov nad stavkama (naziv/SKU) — filtrira ugnježden `match_items`. */
+  itemsOr: string | null;
+};
+
 /**
- * OR-uslovi PostgREST pretrage (broj / ime / telefon / e-mail). Deljeno između
+ * Ugnježdene stavke samo za pretragu po proizvodu: `match_items` se filtrira po
+ * nazivu/SKU, a porudžbina prolazi kad je `match_items` neprazan. Namerno ne
+ * `id.in.(…)` — čest proizvod ima više porudžbina nego što staje u URL.
+ */
+const MATCH_ITEMS = "match_items";
+const withMatchItems = (cols: string, search: OrderSearch | null) =>
+  search?.itemsOr ? `${cols}, ${MATCH_ITEMS}:order_items(id)` : cols;
+
+/**
+ * OR-uslovi PostgREST pretrage (broj / ime / telefon / e-mail / adresa /
+ * grad / proizvod). Deljeno između
  * liste i zbira da filteri ostanu identični. `null` = nijedan uslov ne odgovara
  * (pozivalac tretira kao prazan rezultat, bez skupljanja svih redova).
  */
 async function buildSearchOrParts(
   supabase: SupabaseClient,
   search: string,
-  searchField: "all" | "name" | "email" | "phone",
-): Promise<string[] | null> {
+  searchField: OrderSearchField,
+): Promise<OrderSearch | null> {
   const term = sanitizeTerm(search);
   const digits = term.replace(/\D/g, "");
   const orParts: string[] = [];
@@ -162,6 +190,20 @@ async function buildSearchOrParts(
   }
   if (wantEmail && term) custOr.push(`email.ilike.%${term}%`);
 
+  // Adresa, grad i proizvod: bez obzira na kvačice i pismo („nis" = „Niš" = „Ниш").
+  const pattern = looseSearchPattern(search);
+  let itemsOr: string | null = null;
+  if (pattern) {
+    if (searchField === "all" || searchField === "address")
+      orParts.push(looseMatch("ship_address", pattern));
+    if (searchField === "all" || searchField === "city")
+      orParts.push(looseMatch("ship_city", pattern));
+    if (searchField === "all" || searchField === "product") {
+      itemsOr = `${looseMatch("product_name", pattern)},${looseMatch("sku", pattern)}`;
+      orParts.push(`${MATCH_ITEMS}.not.is.null`);
+    }
+  }
+
   if (custOr.length > 0) {
     const custs = await selectAll<{ id: string }>("pretraga porudžbina: customers", () =>
       supabase.from("customers").select("id").or(custOr.join(",")).order("id"),
@@ -170,7 +212,7 @@ async function buildSearchOrParts(
     if (ids.length > 0) orParts.push(`customer_id.in.(${ids.join(",")})`);
   }
 
-  return orParts.length === 0 ? null : orParts;
+  return orParts.length === 0 ? null : { orParts, itemsOr };
 }
 
 /** Id-jevi statusa „Otkazano"/„Vraćeno" (lookup po IMENU, nikad hardkodovan UUID). */
@@ -203,8 +245,13 @@ export async function getOrders(filters: OrderFilters = {}): Promise<OrdersResul
   const page = Math.max(1, filters.page ?? 1);
   const perPage = filters.perPage ?? DEFAULT_PER_PAGE;
 
+  const searching = Boolean(search?.trim());
+  const found = searching ? await buildSearchOrParts(supabase, search!, searchField) : null;
+  // Nijedan uslov ne odgovara → prazan rezultat (bez skupljanja svih redova).
+  if (searching && !found) return { rows: [], total: 0 };
+
   // `count: exact` → ukupan broj pogodaka (ignoriše range), za paginaciju.
-  let query = supabase.from("orders").select(LIST_COLS, { count: "exact" });
+  let query = supabase.from("orders").select(withMatchItems(LIST_COLS, found), { count: "exact" });
 
   if (statusId) query = query.eq("status_id", statusId);
   if (deliveryMethod) query = query.eq("delivery_method", deliveryMethod);
@@ -221,11 +268,9 @@ export async function getOrders(filters: OrderFilters = {}): Promise<OrdersResul
     if (cancelled.length > 0) query = query.not("status_id", "in", `(${cancelled.join(",")})`);
   }
 
-  if (search && search.trim()) {
-    const orParts = await buildSearchOrParts(supabase, search, searchField);
-    // Nijedan uslov ne odgovara → prazna lista (bez skupljanja svih redova).
-    if (!orParts) return { rows: [], total: 0 };
-    query = query.or(orParts.join(","));
+  if (found) {
+    query = query.or(found.orParts.join(","));
+    if (found.itemsOr) query = query.or(found.itemsOr, { referencedTable: MATCH_ITEMS });
   }
 
   // Tiebreaker `id` je uslov za tačnu `.range()` paginaciju (isti `ordered_at`
@@ -328,9 +373,14 @@ export async function getOrdersSummary(filters: OrderFilters = {}): Promise<Orde
   const searchField = filters.searchField ?? "name";
   const empty: OrdersSummary = { zarada: 0, promet: 0, marza: 0, broj: 0 };
 
+  const searching = Boolean(search?.trim());
+  const found = searching ? await buildSearchOrParts(supabase, search!, searchField) : null;
+  // Nijedan uslov ne odgovara → prazan rezultat (bez skupljanja svih redova).
+  if (searching && !found) return empty;
+
   let query = supabase
     .from("orders")
-    .select("id, status_id, ship_phone, customer:customers(phone, email)");
+    .select(withMatchItems("id, status_id, ship_phone, customer:customers(phone, email)", found));
 
   if (statusId) query = query.eq("status_id", statusId);
   if (deliveryMethod) query = query.eq("delivery_method", deliveryMethod);
@@ -340,10 +390,9 @@ export async function getOrdersSummary(filters: OrderFilters = {}): Promise<Orde
   if (from) query = query.gte("ordered_at", from);
   if (to) query = query.lte("ordered_at", `${to}T23:59:59.999Z`);
 
-  if (search && search.trim()) {
-    const orParts = await buildSearchOrParts(supabase, search, searchField);
-    if (!orParts) return empty;
-    query = query.or(orParts.join(","));
+  if (found) {
+    query = query.or(found.orParts.join(","));
+    if (found.itemsOr) query = query.or(found.itemsOr, { referencedTable: MATCH_ITEMS });
   }
 
   // Nekadašnji `SUMMARY_SCAN_CAP = 20000` je bio iluzija — PostgREST je tiho

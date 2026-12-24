@@ -5,6 +5,7 @@ import {
   getOrders,
   getOrdersSummary,
   getOrderStatuses,
+  ORDER_SEARCH_FIELDS,
   ORDERS_PER_PAGE_OPTIONS,
 } from "@/db/orders";
 import { APP_STATUS } from "@/lib/woo";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 /*
  * Lista porudžbina (Korak 1.4) — filteri (status, isporuka, plaćanje,
- * needs_vp, datum) + pretraga (broj/ime/telefon), sve URL-driven i server-side.
+ * needs_vp, datum) + pretraga (broj/ime/telefon/adresa/grad/proizvod), sve URL-driven i server-side.
  * Sve porudžbine ulaze kroz WooCommerce webhook.
  */
 export default async function PorudzbinePage({
@@ -42,11 +43,7 @@ export default async function PorudzbinePage({
   const page = Math.max(1, Number(one(sp.page)) || 1);
 
   const qfRaw = one(sp.qf);
-  const searchField = (["all", "name", "email", "phone"] as const).includes(
-    qfRaw as "all" | "name" | "email" | "phone",
-  )
-    ? (qfRaw as "all" | "name" | "email" | "phone")
-    : "name";
+  const searchField = ORDER_SEARCH_FIELDS.find((f) => f === qfRaw) ?? "name";
 
   const filters = {
     search: one(sp.q),

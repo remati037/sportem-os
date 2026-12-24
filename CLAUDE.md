@@ -814,3 +814,7 @@ npm run icons          # regeneriši PWA ikonice
 **Izbor kolona u listi porudžbina (24.12.2026, na zahtev korisnika):**
 - Meni „Kolone" iznad tabele (`porudzbine/order-columns.tsx`, `ORDER_COLUMNS` = jedini spisak kolona). Izbor se pamti **po uređaju** (`localStorage`, ključ `sportem.porudzbine.kolone`), važi i za mobilne kartice. Podrazumevano: Datum, Kupac, Grad, Status, Iznos.
 - „Br." i oznake (Zvati pre slanja, Nedostaje VP, Za proveru, Rizičan kupac) su uvek vidljivi. Bez migracije.
+
+**Pretraga porudžbina po adresi, gradu i proizvodu (24.12.2026, na zahtev korisnika):**
+- `?qf=address|city|product` (i u „Sve"). `lib/search-pattern.ts` pravi regex za `imatch`: kvačice i pismo nisu bitni („nis" = „Niš" = „Ниш", „dj" = „đ"), reči se traže redom sa bilo čim između.
+- Proizvod = naziv ili SKU iz `order_items`, preko filtriranog embed-a `match_items` + `match_items.not.is.null` (ne `id.in.(…)` — lomi URL). Lista i zbir dele isti uslov. Bez migracije.
